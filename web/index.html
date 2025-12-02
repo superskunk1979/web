@@ -1,0 +1,179 @@
+<!--
+Galería de sneakers - archivo único HTML
+Generado: 2025-12-02
+Instrucciones: guarda este archivo como `index.html` en una carpeta. Crea una subcarpeta `images/` y coloca tus imágenes nombradas `sneaker001.jpg` ... `sneaker100.jpg` o cambia el array images[] dentro del script para usar URLs completas. Luego sirve la carpeta (p. ej. GitHub Pages, Netlify o un servidor local).
+
+Características incluidas:
+- Grid responsivo CSS Grid
+- Carga perezosa (loading="lazy")
+- Paginación "Load more" para rendimiento (carga inicial 24)
+- Búsqueda por nombre (filtra por texto)
+- Lightbox modal para ver imagen ampliada con flechas
+- Atajos y pequeños controles para organizar
+- Comentarios explicativos dentro del código
+-->
+
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Galería de Sneakers</title>
+  <style>
+    :root{--gap:12px;--bg:#0f1724;--card:#0b1220;--accent:#f1c40f}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;background:linear-gradient(180deg,#061021 0%, #081827 100%);color:#e6eef8}
+    header{padding:20px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+    h1{margin:0;font-size:1.25rem}
+    .controls{display:flex;gap:10px;align-items:center}
+    input[type=search]{padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);color:inherit}
+    button{padding:8px 10px;border-radius:8px;border:0;background:var(--accent);color:#081827;cursor:pointer}
+
+    main{padding:12px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:var(--gap)}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.15));border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+    .thumb{width:100%;aspect-ratio:1.2/1;object-fit:cover;display:block}
+    .meta{padding:8px;font-size:0.9rem}
+    .small{font-size:0.8rem;color:rgba(230,238,248,0.75)}
+
+    .load-more{display:flex;justify-content:center;padding:18px}
+
+    /* Modal lightbox */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(3,6,12,0.6);z-index:40}
+    .modal.show{display:flex}
+    .modal img{max-width:95vw;max-height:85vh;border-radius:8px;box-shadow:0 10px 40px rgba(2,6,12,0.6)}
+    .navbtn{position:absolute;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.4);border:0;color:white;padding:10px;border-radius:50%;cursor:pointer}
+    .navbtn.left{left:16px}
+    .navbtn.right{right:16px}
+
+    /* Responsive tweaks */
+    @media (max-width:420px){.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Galería de Sneakers — Mi colección</h1>
+    <div class="controls">
+      <input id="search" type="search" placeholder="Buscar por nombre (p. ej. Air, Retro)" aria-label="buscar">
+      <button id="reset">Reset</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="grid" class="grid" aria-live="polite"></div>
+    <div class="load-more"><button id="loadMore">Cargar más</button></div>
+  </main>
+
+  <!-- Modal / Lightbox -->
+  <div id="modal" class="modal" aria-hidden="true">
+    <button class="navbtn left" id="prev">◀</button>
+    <img id="modalImg" src="" alt="">
+    <button class="navbtn right" id="next">▶</button>
+  </div>
+
+  <script>
+    // -------- CONFIG --------
+    // Cambia aquí si usas URLs externas. Por defecto asume images/sneaker001.jpg ... sneaker100.jpg
+    // -------- CONFIG --------
+// Ahora cargamos las imágenes desde un archivo externo images.json
+// El archivo debe tener forma: [{"id":0, "title":"Nombre X", "src":"images/nombre.jpg"}, ...]
+let images = [];
+let filtered = [];
+let shown = 0;
+const PAGE_SIZE = 24; // cuántas cargar por tanda
+
+// Cargar JSON externo
+fetch('images.json')
+  .then(r => r.json())
+  .then(data => {
+    images = data;
+    filtered = images.slice();
+    doSearch('');
+  });
+
+// -------- Estado --------
+    let filtered = images.slice();
+    let shown = 0;
+    const grid = document.getElementById('grid');
+    const loadMoreBtn = document.getElementById('loadMore');
+    const search = document.getElementById('search');
+    const reset = document.getElementById('reset');
+
+    // -------- RENDER CARD --------
+    function renderCard(img){
+      const el = document.createElement('div');
+      el.className = 'card';
+      el.innerHTML = `
+        <img class="thumb" loading="lazy" src="${img.src}" alt="${img.title}" data-id="${img.id}">
+        <div class="meta"><strong>${img.title}</strong><div class="small">ID: ${img.id+1}</div></div>
+      `;
+      // abrir modal al click
+      el.querySelector('.thumb').addEventListener('click', e=>openModal(Number(e.target.dataset.id)));
+      return el;
+    }
+
+    // -------- LOAD MORE / PAGINACIÓN SIMPLE --------
+    function loadNext(){
+      const next = filtered.slice(shown, shown+PAGE_SIZE);
+      next.forEach(i=>grid.appendChild(renderCard(i)));
+      shown += next.length;
+      if(shown >= filtered.length) loadMoreBtn.style.display = 'none';
+      else loadMoreBtn.style.display = 'inline-block';
+    }
+
+    loadMoreBtn.addEventListener('click', loadNext);
+
+    // -------- BUSCAR --------
+    function doSearch(term){
+      term = term.trim().toLowerCase();
+      grid.innerHTML = '';
+      shown = 0;
+      if(!term){ filtered = images.slice(); }
+      else { filtered = images.filter(i=> i.title.toLowerCase().includes(term)); }
+      loadNext();
+    }
+
+    search.addEventListener('input', e=>doSearch(e.target.value));
+    reset.addEventListener('click', ()=>{search.value='';doSearch('');});
+
+    // -------- LIGHTBOX / MODAL --------
+    const modal = document.getElementById('modal');
+    const modalImg = document.getElementById('modalImg');
+    const prevBtn = document.getElementById('prev');
+    const nextBtn = document.getElementById('next');
+    let currentIndex = 0;
+
+    function openModal(index){
+      currentIndex = index;
+      modalImg.src = images[index].src;
+      modalImg.alt = images[index].title;
+      modal.classList.add('show');
+      modal.setAttribute('aria-hidden','false');
+    }
+    function closeModal(){ modal.classList.remove('show'); modal.setAttribute('aria-hidden','true'); }
+    function showIndex(i){
+      if(i<0) i = images.length-1;
+      if(i>=images.length) i = 0;
+      currentIndex = i;
+      modalImg.src = images[currentIndex].src;
+      modalImg.alt = images[currentIndex].title;
+    }
+
+    prevBtn.addEventListener('click', ()=>showIndex(currentIndex-1));
+    nextBtn.addEventListener('click', ()=>showIndex(currentIndex+1));
+    modal.addEventListener('click', e=>{ if(e.target===modal) closeModal(); });
+    window.addEventListener('keydown', e=>{
+      if(modal.classList.contains('show')){
+        if(e.key==='ArrowLeft') showIndex(currentIndex-1);
+        if(e.key==='ArrowRight') showIndex(currentIndex+1);
+        if(e.key==='Escape') closeModal();
+      }
+    });
+
+    // -------- INIT --------
+    document.addEventListener('DOMContentLoaded', ()=>{
+      doSearch(''); // carga inicial
+    });
+
+  </script>
+</body>
+</html>
